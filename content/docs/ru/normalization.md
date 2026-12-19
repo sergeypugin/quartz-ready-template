@@ -68,30 +68,28 @@ python scripts/check_math.py [--check] [--root ПУТЬ]
 >
 > Примечание: пожалуйста, пишите комментарии в коде только на английском языке.
 
-## Настройка в GitHub Actions
+## Локальные проверки и GitHub Actions
 
-Текущий workflow шаблона (`.github/workflows/deploy.yml`) собирает и публикует сайт, но не запускает нормализацию. Чтобы добавить нормализацию, поместите один из шагов ниже в job `build` перед сборкой Quartz.
+Запустите проектные проверки из корня репозитория:
 
-### Вариант 1: Только проверка (строгий)
-
-CI завершится ошибкой, если ваши заметки не соответствуют каноничному формату.
-
-```yaml
-- name: Check Markdown normalization
-  run: python scripts/main.py --check
+```bash
+python scripts/main.py --check
+python -m unittest discover -s scripts/tests -t .
 ```
 
-### Вариант 2: Автоматическое исправление (Auto-commit)
+В GitHub Actions workflow `.github/workflows/quality.yml` проверяет нормализацию и тесты скриптов, а на pull request дополнительно собирает Quartz. Workflow `.github/workflows/deploy.yml` только собирает и публикует сайт из `main`; он не изменяет файлы и не создаёт коммиты.
 
-Этот вариант форматирует заметки и коммитит изменения обратно в репозиторий. Для него нужны права `permissions: contents: write`; запускайте его только для доверенных событий `push`, но не для pull request.
+### Продвинутым пользователям
 
-```yaml
-- name: Apply Markdown normalization
-  run: |
-    python scripts/main.py
-    git config --local user.email "action@github.com"
-    git config --local user.name "GitHub Action"
-    git add content/
-    git diff --cached --quiet || git commit -m "chore: normalize markdown"
-    git push origin "HEAD:${GITHUB_REF_NAME}"
+В подготовленном `quality.yml` также есть закомментированные jobs для [`editorconfig-checker`](https://github.com/editorconfig-checker/editorconfig-checker) и [Lychee](https://github.com/lycheeverse/lychee). Раскомментируйте нужный job после установки или настройки соответствующего инструмента. [`rumdl`](https://github.com/rvben/rumdl) намеренно не настроен в шаблоне: если нужен Markdown-линтер, создайте `.rumdl.toml` под свой Vault.
+
+Lychee необязателен. Скачайте его из [официальных релизов репозитория](https://github.com/lycheeverse/lychee/releases), затем раскомментируйте job `links` в `.github/workflows/quality.yml`, чтобы включить проверку URL, локальных путей, редиректов и якорей. Его настройки находятся в `lychee.toml`.
+
+### Проверка нормализации
+
+CI завершится ошибкой, если заметки не соответствуют каноничному формату. Исправление выполняется локально и коммитится вручную:
+
+```bash
+python scripts/main.py
+python scripts/main.py --check
 ```

@@ -10,7 +10,7 @@
 
 A ready-to-use, configured, and optimized template for instantly publishing notes and knowledge bases from [Obsidian](https://obsidian.md/) as a static website powered by [Quartz 5](https://quartz.jzhao.xyz/).
 
-[GitHub vs Quartz](#github-vs-quartz) | [Quick start](#quick-start-create-your-website-in-1-minute) | [Local setup and testing](#local-setup-and-testing) | [Documentation](#documentation)
+[GitHub vs Quartz](#github-vs-quartz) | [Quick start](#quick-start-create-your-website-in-1-minute) | [Local setup and testing](#local-setup-and-testing) | [Contributing](CONTRIBUTING.md) | [Documentation](#documentation)
 
 [Example site built with this template](https://sergeypugin.github.io/itmo-notebook) | [Example site from the Quartz 5 documentation](https://quartz.jzhao.xyz)
 
@@ -98,6 +98,20 @@ The following directories are created while installing dependencies and building
 - `.quartz-cache/` -- the Markdown parser cache for faster subsequent builds
 
 All these folders are listed in `.gitignore`, so they will not be added to your GitHub repository.
+
+## Quality checks
+
+The quality workflow checks the project-specific normalization and script tests. It does not install local hooks or require optional quality tools by default.
+
+The project-specific `scripts/main.py` remains necessary. It converts Obsidian wiki-links, resolves attachments, formats mathematical expressions, and checks the project's normalization rules. Use `python scripts/main.py` to apply those changes.
+
+### Advanced users
+
+The template leaves stricter checks opt-in. [`editorconfig-checker`](https://github.com/editorconfig-checker/editorconfig-checker) can enforce `.editorconfig`; [Lychee](https://github.com/lycheeverse/lychee) can check URL reachability, HTTP responses, redirects, local paths, and anchors; [`rumdl`](https://github.com/rvben/rumdl) can lint and format Markdown. For the first two tools, install or review the tool and uncomment the prepared job in [.github/workflows/quality.yml](.github/workflows/quality.yml). For `rumdl`, create a `.rumdl.toml` that matches your own Vault instead of inheriting a universal style.
+
+Lychee's ready-to-use settings are in [lychee.toml](lychee.toml).
+
+See [CONTRIBUTING](CONTRIBUTING.md) for the full workflow.
 
 ## Documentation
 

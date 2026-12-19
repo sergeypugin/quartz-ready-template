@@ -1,0 +1,140 @@
+name: Quality
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fork-policy:
+    name: Fork policy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: none
+    steps:
+      - name: Check pull request source
+        env:
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ -n "$HEAD_REPOSITORY" ] && [ "$HEAD_REPOSITORY" = "$BASE_REPOSITORY" ]; then
+            echo "Pull request source policy passed."
+          else
+            echo "Pull requests from forks are not executed in this workflow." >&2
+            echo "Head repository: ${HEAD_REPOSITORY:-unknown}" >&2
+            echo "Base repository: $BASE_REPOSITORY" >&2
+            exit 1
+          fi
+
+  # Optional Lychee link checking
+  #
+  # Install Lychee from https://github.com/lycheeverse/lychee/releases, then
+  # uncomment this job to check URLs, local targets, redirects, and anchors in CI.
+  # links:
+  #   name: Links
+  #   needs: [fork-policy]
+  #   if: always() && (needs.fork-policy.result == 'success' || needs.fork-policy.result == 'skipped')
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - name: Check out repository
+  #       uses: actions/checkout@v7
+  #       with:
+  #         repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  #         ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+  #         persist-credentials: false
+  #
+  #     - name: Check links
+  #       uses: lycheeverse/lychee-action@v2
+  #       with:
+  #         args: --verbose --no-progress .
+  #         lycheeVersion: v0.24.2
+
+  # Optional EditorConfig checking
+  #
+  # Uncomment this job if you want CI to enforce .editorconfig in every file.
+  # editorconfig:
+  #   name: EditorConfig
+  #   needs: [fork-policy]
+  #   if: always() && (needs.fork-policy.result == 'success' || needs.fork-policy.result == 'skipped')
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - name: Check out repository
+  #       uses: actions/checkout@v7
+  #       with:
+  #         repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  #         ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+  #         persist-credentials: false
+  #
+  #     - name: Install editorconfig-checker
+  #       uses: editorconfig-checker/action-editorconfig-checker@v3.0.0
+  #       with:
+  #         version: v4.0.2
+  #
+  #     - name: Check EditorConfig rules
+  #       run: editorconfig-checker --format github-actions
+
+  content:
+    name: Content checks
+    needs: [fork-policy]
+    if: always() && (needs.fork-policy.result == 'success' || needs.fork-policy.result == 'skipped')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+
+      - name: Check content normalization
+        run: python scripts/main.py --check
+
+      - name: Run script tests
+        run: python -m unittest discover -s scripts/tests -t .
+
+  build-check:
+    name: Build check
+    needs: [fork-policy, content]
+    if: |
+      always() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      needs.fork-policy.result == 'success' &&
+      needs.content.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.22.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install plugins
+        run: npx quartz plugin install --from-config
+
+      - name: Build Quartz
+        run: npx quartz build

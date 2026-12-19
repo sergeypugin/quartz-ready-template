@@ -14,8 +14,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-ref:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Require main branch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Deployment is restricted to the main branch; selected ref: $GITHUB_REF" >&2
+            exit 1
+          fi
+
   build:
-    runs-on: ubuntu-latest
+    needs: [validate-ref]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,13 +70,12 @@ jobs:
             cp CNAME public/CNAME
           fi
       - name: Upload artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
           path: public
 
   deploy:
-    needs: build
+    needs: [build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

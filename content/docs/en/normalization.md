@@ -68,30 +68,28 @@ Rewrites Obsidian wikilinks (`[[note]]`, `![[image.png]]`) into relative Markdow
 >
 > Note: please keep code comments in English.
 
-## Enabling in GitHub Actions
+## Local checks and GitHub Actions
 
-The current template workflow (`.github/workflows/deploy.yml`) builds and deploys the site; it does not run normalization. To add normalization, place one of the following steps in the `build` job before the Quartz build.
+Run the project checks locally from the repository root:
 
-### Option 1: Verification Only (Strict)
-
-CI will fail if your notes do not follow the canonical format.
-
-```yaml
-- name: Check Markdown normalization
-  run: python scripts/main.py --check
+```bash
+python scripts/main.py --check
+python -m unittest discover -s scripts/tests -t .
 ```
 
-### Option 2: Automatic Fix (Auto-commit)
+In GitHub Actions, `.github/workflows/quality.yml` runs normalization and script tests, and verifies the Quartz build on pull requests. `.github/workflows/deploy.yml` only builds and publishes the site from `main`; it does not modify files or create commits.
 
-This option formats notes and commits the changes back to the repository. It requires `permissions: contents: write`; use it only for trusted push events, not for pull requests.
+### Advanced users
 
-```yaml
-- name: Apply Markdown normalization
-  run: |
-    python scripts/main.py
-    git config --local user.email "action@github.com"
-    git config --local user.name "GitHub Action"
-    git add content/
-    git diff --cached --quiet || git commit -m "chore: normalize markdown"
-    git push origin "HEAD:${GITHUB_REF_NAME}"
+The prepared `quality.yml` also contains commented jobs for [`editorconfig-checker`](https://github.com/editorconfig-checker/editorconfig-checker) and [Lychee](https://github.com/lycheeverse/lychee). Uncomment a job after installing or configuring the corresponding tool. [`rumdl`](https://github.com/rvben/rumdl) is intentionally not configured in the template: choose a `.rumdl.toml` that matches your own Vault if you want Markdown linting.
+
+Lychee is optional. Download it from the [official repository releases](https://github.com/lycheeverse/lychee/releases), then uncomment the `links` job in `.github/workflows/quality.yml` to enable URL, local path, redirect, and anchor checking. Its settings are in `lychee.toml`.
+
+### Normalization check
+
+CI fails when notes do not follow the canonical format. Apply the changes locally and commit them yourself:
+
+```bash
+python scripts/main.py
+python scripts/main.py --check
 ```
