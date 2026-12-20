@@ -2,6 +2,16 @@
 
 Thanks for improving the template. The repository keeps site deployment separate from project checks.
 
+## Contents
+
+<!-- toc -->
+- [Local setup](#local-setup)
+- [Checks](#checks)
+- [Advanced users: optional quality checks](#advanced-users-optional-quality-checks)
+- [Site preview](#site-preview)
+- [GitHub Actions](#github-actions)
+<!-- tocstop -->
+
 ## Local setup
 
 Install Node.js 22.22 or newer and Python 3. The template does not install local hooks by default.

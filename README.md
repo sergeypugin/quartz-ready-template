@@ -10,7 +10,20 @@
 
 A ready-to-use, configured, and optimized template for instantly publishing notes and knowledge bases from [Obsidian](https://obsidian.md/) as a static website powered by [Quartz 5](https://quartz.jzhao.xyz/).
 
-[GitHub vs Quartz](#github-vs-quartz) | [Quick start](#quick-start-create-your-website-in-1-minute) | [Local setup and testing](#local-setup-and-testing) | [Contributing](CONTRIBUTING.md) | [Documentation](#documentation)
+## Contents
+
+<!-- toc -->
+- [GitHub vs Quartz](#github-vs-quartz)
+- [Quick start: create your website in 1 minute](#quick-start-create-your-website-in-1-minute)
+  - [Tips for use](#tips-for-use)
+- [Local setup and testing](#local-setup-and-testing)
+  - [Service files and Git](#service-files-and-git)
+- [Quality checks](#quality-checks)
+  - [Advanced users](#advanced-users)
+- [Documentation](#documentation)
+<!-- tocstop -->
+
+For contribution guidelines, see [CONTRIBUTING](CONTRIBUTING.md).
 
 [Example site built with this template](https://sergeypugin.github.io/itmo-notebook) | [Example site from the Quartz 5 documentation](https://quartz.jzhao.xyz)
 
