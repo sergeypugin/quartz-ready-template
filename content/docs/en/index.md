@@ -3,7 +3,7 @@ title: Documentation
 description: Main guides and template reference.
 ---
 
-Welcome to the documentation for the Quartz 5 Markdown Website Template. Browse the guides below. If this is your first setup, start with [Quick Start](quick-start).
+Welcome to the documentation for the Quartz 5 Markdown Website Template. Browse the guides below. If this is your first setup, start with [Quick Start](quick-start.md).
 
 ```base
 filters:
