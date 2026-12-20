@@ -54,7 +54,7 @@ Inserts a blank line after stand-alone image or note embeds (`![alt](path)` or `
 
 ### convert_links.py
 
-Rewrites Obsidian wikilinks (`[[note]]`, `![[image.png]]`) into relative Markdown links (`[note](note)`, `![image.png](image.png)`). If any target is missing or ambiguous, the script reports the line number and leaves files untouched.
+Rewrites Obsidian wikilinks (`[[note]]`, `![[image.png]]`) into relative Markdown links with explicit `.md` extensions for notes (`[note](note.md)`, `![image.png](image.png)`). Existing extensionless relative links are updated when their Markdown target exists; missing or ambiguous targets are reported and files are left untouched.
 
 ### check_math.py
 

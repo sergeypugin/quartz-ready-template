@@ -2,9 +2,9 @@
 """Convert vault links to relative Markdown links.
 
 Obsidian wikilinks become Markdown links, and destinations of existing
-Markdown links are rewritten relative to the current note. If at least
-one link cannot be resolved, all errors are printed and no file is
-modified.
+Markdown links are rewritten relative to the current note with explicit
+`.md` extensions for notes. If at least one link cannot be resolved, all
+errors are printed and no file is modified.
 """
 import argparse
 import os
@@ -29,10 +29,17 @@ WIDTH = re.compile(r"^(?:\d+|\d+x\d+|x\d+)$")
 
 def sub_outside_code(pattern, replace, line):
     """Apply substitutions while staying outside inline code."""
-    masked = CODE_SPAN.sub(lambda match: " " * len(match.group(0)), line)
+    code_ranges = [
+        (match.start(), match.end()) for match in CODE_SPAN.finditer(line)
+    ]
     pieces = []
     last = 0
-    for match in pattern.finditer(masked):
+    for match in pattern.finditer(line):
+        if any(
+            start <= match.start() and match.end() <= end
+            for start, end in code_ranges
+        ):
+            continue
         pieces.append(line[last:match.start()])
         pieces.append(replace(match))
         last = match.end()
@@ -50,12 +57,15 @@ class LinkConverter:
         self.paths = {}
         self.names = {}
         self.files = set()
+        self.markdown_paths = {}
         self.build_index()
 
     def build_index(self):
         for path in self.markdown_files():
             relative_path = path.relative_to(self.root_dir)
-            self.files.add(relative_path.as_posix().lower())
+            normalized_path = relative_path.as_posix().lower()
+            self.files.add(normalized_path)
+            self.markdown_paths.setdefault(normalized_path, relative_path)
             self.add_index_entry(relative_path.as_posix(), relative_path)
             self.add_index_entry(relative_path.with_suffix("").as_posix(), relative_path)
             self.add_index_entry(path.name, relative_path)
@@ -139,13 +149,33 @@ class LinkConverter:
             return False
         return joined.lower() in self.files or (joined.lower() + ".md") in self.files
 
+    @staticmethod
+    def format_destination(url):
+        return f"<{url}>" if " " in url else url
+
     def destination(self, resolved, current_file, anchor=""):
         """Build the path relative to the note; spaces need angle brackets."""
         url = posixpath.relpath(resolved.as_posix(), current_file.parent.as_posix())
-        if resolved.suffix.lower() == ".md" and url.endswith(".md"):
-            url = url[:-3]
-        url += anchor
-        return f"<{url}>" if " " in url else url
+        return self.format_destination(url + anchor)
+
+    def explicit_relative_target(self, target, current_file):
+        """Return an explicit Markdown target when a relative note exists."""
+        if target.endswith("/") or target.lower().endswith(".md"):
+            return None
+
+        joined = posixpath.normpath(
+            posixpath.join(current_file.parent.as_posix(), target)
+        )
+        if joined == ".." or joined.startswith("../"):
+            return None
+        normalized = joined.lower()
+        if normalized in self.files:
+            return None
+
+        resolved = self.markdown_paths.get(normalized + ".md")
+        if resolved is None:
+            return None
+        return target + resolved.suffix
 
     def convert_text(self, text, current_file):
         issues = []
@@ -154,7 +184,10 @@ class LinkConverter:
         frontmatter = self.frontmatter_end(text)
         for number, line in enumerate(text.splitlines(keepends=True), 1):
             if frontmatter is not None and number <= frontmatter:
-                lines.append(line)
+                ending = "\n" if line.endswith("\n") else ""
+                body = line[:-1] if ending else line
+                body = self.convert_frontmatter_links(body, current_file, number, issues)
+                lines.append(body + ending)
                 continue
             ending = "\n" if line.endswith("\n") else ""
             body = line[:-1] if ending else line
@@ -179,7 +212,8 @@ class LinkConverter:
         """Number of the last frontmatter line, or None.
 
         Links in frontmatter are resolved by the `note-properties` plugin
-        under its own rules, so YAML stays as written.
+        under its own vault-root rules, so only a missing `.md` extension is
+        added there.
         """
         lines = text.splitlines()
         if not lines or lines[0].removeprefix("\ufeff").strip() != "---":
@@ -188,6 +222,33 @@ class LinkConverter:
             if line.strip() == "---":
                 return number
         return None
+
+    def convert_frontmatter_links(self, line, current_file, number, issues):
+        def replace(match):
+            inner = match.group(3)
+            raw = inner.strip()
+            if not raw:
+                return match.group(0)
+            dest = raw[1:-1] if raw.startswith("<") and raw.endswith(">") else raw
+            if not dest or dest.startswith("#") or dest.startswith("//") or SCHEME.match(dest):
+                return match.group(0)
+
+            target, separator, fragment = dest.partition("#")
+            if not target or target.lower().endswith(".md"):
+                return match.group(0)
+            target = target.replace("\\", "/")
+            resolved, _ = self.lookup_root(target)
+            if resolved is None or resolved.suffix.lower() != ".md":
+                return match.group(0)
+
+            anchor = f"#{fragment}" if separator else ""
+            new = self.format_destination(target + resolved.suffix + anchor)
+            if new == raw:
+                return match.group(0)
+            issues.append((number, match.group(0), "can be made explicit", set(), "change"))
+            return f"{match.group(1)}[{match.group(2)}]({new})"
+
+        return sub_outside_code(MD_LINK, replace, line)
 
     def convert_wikilinks(self, line, current_file, number, issues):
         def replace(match):
@@ -238,6 +299,12 @@ class LinkConverter:
         if not target:
             return None
         target = target.replace("\\", "/")
+        explicit_target = self.explicit_relative_target(target, current_file)
+        if explicit_target is not None:
+            new = self.format_destination(explicit_target + anchor)
+            issues.append((number, link, "can be made explicit", set(), "change"))
+            return new
+
         if target.startswith(("./", "../", "/")):
             # Paths written by the author relative to the note are left alone:
             # a link to a file that does not exist yet is legitimate.

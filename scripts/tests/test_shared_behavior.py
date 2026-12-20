@@ -39,20 +39,47 @@ class SharedBehaviorTest(unittest.TestCase):
         self.write("page.md", "![[cover image]] [[topic|first|second]]\n")
         converted, issues = LinkConverter(self.root).convert_text("![[cover image]] [[topic|first|second]]\n", Path("page.md"))
         self.assertEqual(issues, [(1, "![[cover image]]", "wikilink can be converted", set(), "change"), (1, "[[topic|first|second]]", "wikilink can be converted", set(), "change")])
-        self.assertEqual(converted, "![cover image.png](<Attachments/cover image.png>) [first|second](topic)\n")
+        self.assertEqual(converted, "![cover image.png](<Attachments/cover image.png>) [first|second](topic.md)\n")
 
     def test_angle_bracket_markdown_destination_with_parentheses(self):
         self.write("docs/a (copy).md")
         converter = LinkConverter(self.root)
         converted, issues = converter.convert_text("[doc](<docs/a (copy).md>)\n", Path("notes/page.md"))
         self.assertEqual(issues[0][2], "can be made relative")
-        self.assertEqual(converted, "[doc](<../docs/a (copy)>)\n")
+        self.assertEqual(converted, "[doc](<../docs/a (copy).md>)\n")
 
     def test_bom_and_bom_frontmatter_are_preserved(self):
         self.write("topic.md")
         source = "\ufeff---\ntitle: page\n---\n\n[[topic]]\n"
         converted, _ = LinkConverter(self.root).convert_text(source, Path("page.md"))
-        self.assertEqual(converted, "\ufeff---\ntitle: page\n---\n\n[topic](topic)\n")
+        self.assertEqual(converted, "\ufeff---\ntitle: page\n---\n\n[topic](topic.md)\n")
+
+    def test_relative_markdown_links_get_explicit_extensions(self):
+        self.write("notes/topic.md")
+        converted, issues = LinkConverter(self.root).convert_text(
+            "[topic](./topic)\n", Path("notes/page.md")
+        )
+        self.assertEqual(issues[0][2], "can be made explicit")
+        self.assertEqual(converted, "[topic](./topic.md)\n")
+
+    def test_frontmatter_markdown_links_keep_root_paths(self):
+        self.write("docs/topic.md")
+        source = '---\nlinks:\n  - "[topic](docs/topic)"\n---\n'
+        converted, issues = LinkConverter(self.root).convert_text(source, Path("page.md"))
+        self.assertEqual(issues[0][2], "can be made explicit")
+        self.assertEqual(
+            converted,
+            '---\nlinks:\n  - "[topic](docs/topic.md)"\n---\n',
+        )
+
+    def test_inline_code_in_link_labels_is_preserved(self):
+        self.write("topic.md")
+        source = "[`topic`](topic) [`external`](https://example.com)\n"
+        converted, _ = LinkConverter(self.root).convert_text(source, Path("page.md"))
+        self.assertEqual(
+            converted,
+            "[`topic`](topic.md) [`external`](https://example.com)\n",
+        )
 
     def test_inline_math_ignores_escaped_dollars_and_code_spans(self):
         text = r"\$5 and $ x + y $ and `$ z $`" + "\n"
